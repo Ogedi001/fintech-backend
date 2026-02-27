@@ -1,6 +1,7 @@
 import { UserRole } from 'src/common/enums/user-role.enum';
 import { ForbiddenException } from 'src/common/exceptions/forbidden.exception';
 import { UserEntity } from '../entities/user.entity';
+import { RoleEntity } from 'src/modules/roles/entities/role.entity';
 
 export class UserDomain {
   constructor(
@@ -25,12 +26,12 @@ export class UserDomain {
   }
 
   createUser(data: Partial<UserEntity>): UserEntity {
-    console.log('Creating user with data:', data);
     const user = new UserEntity();
     user.email = data.email!;
-    user.role = data.role ?? UserRole.USER;
+    user.role = (data.role as RoleEntity | undefined) ?? user.role;
+    user.roleId = data.roleId!;
     user.isVerified = false;
-    user.password = data.password!;
+    user.passwordHash = data.passwordHash!;
     return user;
   }
 }

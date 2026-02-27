@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Repository } from 'typeorm';
 import { LedgerEntryEntity } from '../entities/ledger-entry.entity';
 import { BaseRepository } from 'src/common/base/base.repository';
 import { Currency } from 'src/common/enums/currency.enum';
@@ -121,10 +121,7 @@ export class LedgerRepository extends BaseRepository<LedgerEntryEntity> {
     return this.ledgerRepository.findAndCount({
       where: {
         accountId,
-        createdAt: {
-          $gte: startDate,
-          $lte: endDate,
-        },
+        createdAt: Between(startDate, endDate),
       },
       order: { createdAt: 'DESC' },
       skip,

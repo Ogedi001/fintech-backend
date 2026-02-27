@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { EnvDatabaseConfig } from './env.config.js';
+import { EnvDatabaseConfig } from './env.config';
 
 export default registerAs('database', () => ({
   host: EnvDatabaseConfig.host,

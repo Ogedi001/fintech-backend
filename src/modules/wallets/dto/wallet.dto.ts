@@ -39,7 +39,7 @@ export class WithdrawWalletDto {
 
   @ApiProperty({
     example: '500.00',
-    description: 'Amount to withdraw (must not exceed wallet balance)',
+    description: 'Amount to withdraw (must not exceed available account balance)',
   })
   @IsString()
   @IsNotEmpty()
@@ -106,7 +106,7 @@ export class TransferDto {
 
   @ApiProperty({
     example: '500.00',
-    description: 'Amount to transfer (must not exceed wallet balance)',
+    description: 'Amount to transfer (must not exceed available account balance)',
   })
   @IsString()
   @IsNotEmpty()

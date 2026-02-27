@@ -10,43 +10,45 @@ import {
   Request,
 } from '@nestjs/common';
 import {
-  ComplianceService,
   CreateComplianceProfileDto,
   UpdateComplianceDto,
   UpdateLimitsDto,
-} from '../services/compliance.service';
+} from '../dto/compliance.dto';
 import { ComplianceTier } from 'src/common/enums/compliance-tier.enum';
 import { RiskLevel } from 'src/common/enums/risk-level.enum';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { UserRole } from 'src/common/enums/user-role.enum';
+import { RiskApplicationService } from 'src/modules/risk/application/risk.application.service';
 
 @Controller('compliance')
 @UseGuards(JwtAuthGuard)
 export class ComplianceController {
-  constructor(private readonly complianceService: ComplianceService) {}
+  constructor(
+    private readonly riskApplicationService: RiskApplicationService,
+  ) {}
 
   @Post('profiles')
   async createProfile(@Body() dto: CreateComplianceProfileDto) {
-    return this.complianceService.createProfile(dto);
+    return this.riskApplicationService.createProfile(dto);
   }
 
   @Get('profiles/me')
   async getMyProfile(@Request() req: any) {
-    return this.complianceService.getProfileByUserId(req.user.id);
+    return this.riskApplicationService.getProfileByUserId(req.user.id);
   }
 
   @Get('profiles/:userId')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async getProfile(@Param('userId') userId: string) {
-    return this.complianceService.getProfileByUserId(userId);
+    return this.riskApplicationService.getProfileByUserId(userId);
   }
 
   @Put('profiles/me')
   async updateMyProfile(@Request() req: any, @Body() dto: UpdateComplianceDto) {
-    return this.complianceService.updateProfile(req.user.id, dto);
+    return this.riskApplicationService.updateProfile(req.user.id, dto);
   }
 
   @Put('profiles/:userId')
@@ -56,7 +58,7 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Body() dto: UpdateComplianceDto,
   ) {
-    return this.complianceService.updateProfile(userId, dto);
+    return this.riskApplicationService.updateProfile(userId, dto);
   }
 
   @Put('profiles/:userId/limits')
@@ -66,7 +68,7 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Body() dto: UpdateLimitsDto,
   ) {
-    return this.complianceService.updateLimits(userId, dto);
+    return this.riskApplicationService.updateLimits(userId, dto);
   }
 
   @Put('profiles/:userId/tier')
@@ -76,7 +78,7 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Body('tier') tier: ComplianceTier,
   ) {
-    return this.complianceService.upgradeTier(userId, tier);
+    return this.riskApplicationService.upgradeTier(userId, tier);
   }
 
   @Put('profiles/:userId/risk-level')
@@ -86,14 +88,14 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Body('riskLevel') riskLevel: RiskLevel,
   ) {
-    return this.complianceService.updateRiskLevel(userId, riskLevel);
+    return this.riskApplicationService.updateRiskLevel(userId, riskLevel);
   }
 
   @Post('profiles/:userId/identity-verified')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async markIdentityVerified(@Param('userId') userId: string) {
-    return this.complianceService.markIdentityVerified(userId);
+    return this.riskApplicationService.markIdentityVerified(userId);
   }
 
   @Post('profiles/:userId/aml-screening')
@@ -109,7 +111,7 @@ export class ComplianceController {
       details?: Record<string, any>;
     },
   ) {
-    return this.complianceService.recordAmlScreening(userId, amlResult);
+    return this.riskApplicationService.recordAmlScreening(userId, amlResult);
   }
 
   @Get('profiles/:userId/check-limits')
@@ -117,35 +119,35 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Query('amount') amount: string,
   ) {
-    return this.complianceService.checkTransactionLimits(userId, amount);
+    return this.riskApplicationService.checkTransactionLimits(userId, amount);
   }
 
   @Get('high-risk')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async getHighRiskProfiles() {
-    return this.complianceService.getHighRiskProfiles();
+    return this.riskApplicationService.getHighRiskProfiles();
   }
 
   @Get('requiring-review')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async getProfilesRequiringReview() {
-    return this.complianceService.getProfilesRequiringReview();
+    return this.riskApplicationService.getProfilesRequiringReview();
   }
 
   @Get('by-tier/:tier')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async getProfilesByTier(@Param('tier') tier: ComplianceTier) {
-    return this.complianceService.getProfilesByTier(tier);
+    return this.riskApplicationService.getProfilesByTier(tier);
   }
 
   @Get('by-risk-level/:riskLevel')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async getProfilesByRiskLevel(@Param('riskLevel') riskLevel: RiskLevel) {
-    return this.complianceService.getProfilesByRiskLevel(riskLevel);
+    return this.riskApplicationService.getProfilesByRiskLevel(riskLevel);
   }
 
   @Post('profiles/:userId/schedule-review')
@@ -155,7 +157,7 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Body() body: { reviewDate: Date; notes?: string },
   ) {
-    return this.complianceService.scheduleReview(
+    return this.riskApplicationService.scheduleReview(
       userId,
       body.reviewDate,
       body.notes,
@@ -169,13 +171,13 @@ export class ComplianceController {
     @Param('userId') userId: string,
     @Body('reason') reason: string,
   ) {
-    return this.complianceService.addRestriction(userId, reason);
+    return this.riskApplicationService.addRestriction(userId, reason);
   }
 
   @Post('profiles/:userId/unrestrict')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPLIANCE_OFFICER)
   async removeRestriction(@Param('userId') userId: string) {
-    return this.complianceService.removeRestriction(userId);
+    return this.riskApplicationService.removeRestriction(userId);
   }
 }

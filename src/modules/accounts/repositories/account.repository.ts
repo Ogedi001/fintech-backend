@@ -85,4 +85,14 @@ export class AccountRepository extends BaseRepository<AccountEntity> {
       relations: ['wallet', 'balance'],
     });
   }
+
+  async initializeBalance(accountId: string): Promise<AccountBalanceEntity> {
+    return this.accountRepository.manager
+      .getRepository(AccountBalanceEntity)
+      .save({
+        accountId,
+        available: '0',
+        locked: '0',
+      } as any);
+  }
 }

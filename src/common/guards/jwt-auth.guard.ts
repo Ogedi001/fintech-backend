@@ -9,7 +9,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   constructor(private reflector: Reflector) {
     super();
   }
-  ErrorCode;
+
   canActivate(context: ExecutionContext) {
     const isPublic = this.reflector.get<boolean>(
       'isPublic',

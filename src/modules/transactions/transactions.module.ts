@@ -1,11 +1,12 @@
 // src/modules/transactions/transactions.module.ts
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { TransactionEntity } from './entities/transaction.entity.js';
-import { TransactionRepository } from './repositories/transaction.repository.js';
-import { TransactionDomain } from './domain/transaction.domain.js';
-import { TransactionsController } from './controllers/transactions.controller.js';
-import { TransactionsService } from './services/transactions.service.js';
+import { TransactionEntity } from './entities/transaction.entity';
+import { TransactionRepository } from './repositories/transaction.repository';
+import { TransactionDomain } from './domain/transaction.domain';
+import { TransactionsController } from './controllers/transactions.controller';
+import { TransactionsService } from './services/transactions.service';
+import { ProviderTokens } from 'src/common/constants/provider-tokens';
 
 @Module({
   imports: [TypeOrmModule.forFeature([TransactionEntity])],
@@ -14,10 +15,10 @@ import { TransactionsService } from './services/transactions.service.js';
     TransactionsService,
     TransactionDomain,
     {
-      provide: 'ITransactionRepository',
+      provide: ProviderTokens.ITransactionRepository,
       useClass: TransactionRepository,
     },
   ],
-  exports: ['ITransactionRepository', TransactionsService],
+  exports: [ProviderTokens.ITransactionRepository, TransactionsService],
 })
 export class TransactionsModule {}

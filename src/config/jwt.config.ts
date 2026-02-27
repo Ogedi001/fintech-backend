@@ -1,4 +1,4 @@
-import { JWT_EXPIRES_IN, JWT_SECRET } from './env.config.js';
+import { JWT_EXPIRES_IN, JWT_SECRET } from './env.config';
 
 const jwtConfig = {
   secret: JWT_SECRET || 'secret',

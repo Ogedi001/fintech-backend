@@ -3,6 +3,7 @@ import { SettlementRepository } from '../repositories/settlement.repository';
 import { SettlementEntity } from '../entities/settlement.entity';
 import { SettlementStatus } from 'src/common/enums/settlement-status.enum';
 import { SettlementProvider } from 'src/common/enums/settlement-provider.enum';
+import { Currency } from 'src/common/enums/currency.enum';
 
 /**
  * Settlement Service - Handles payment provider integration
@@ -25,7 +26,7 @@ export class SettlementService {
     provider: SettlementProvider,
     externalRef: string,
     amount: string,
-    currency: string,
+    currency: Currency,
     rawResponse?: Record<string, any>,
   ): Promise<SettlementEntity> {
     return this.settlementRepository.create({

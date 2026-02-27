@@ -1,54 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ComplianceProfileEntity } from '../entities/compliance-profile.entity';
-import { IComplianceProfileRepository } from '../repositories/compliance-profile.repository.interface';
+import type { IComplianceProfileRepository } from '../repositories/compliance-profile.repository.interface';
 import { ComplianceTier } from 'src/common/enums/compliance-tier.enum';
 import { RiskLevel } from 'src/common/enums/risk-level.enum';
-
-export interface CreateComplianceProfileDto {
-  userId: string;
-  bvn?: string;
-  nin?: string;
-  nationality?: string;
-  countryOfResidence?: string;
-  dateOfBirth?: Date;
-  address?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  sourceOfFunds?: string;
-  annualIncome?: string;
-}
-
-export interface UpdateComplianceDto {
-  bvn?: string;
-  nin?: string;
-  passportNumber?: string;
-  dateOfBirth?: Date;
-  nationality?: string;
-  countryOfResidence?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  sourceOfFunds?: string;
-  employmentStatus?: string;
-  employerName?: string;
-  employerAddress?: string;
-  annualIncome?: string;
-  netWorth?: string;
-  taxId?: string;
-  taxCountry?: string;
-}
-
-export interface UpdateLimitsDto {
-  dailyLimit?: string;
-  monthlyLimit?: string;
-  singleTransactionLimit?: string;
-}
+import {
+  CreateComplianceProfileDto,
+  UpdateComplianceDto,
+  UpdateLimitsDto,
+} from '../dto/compliance.dto';
+import { Inject } from '@nestjs/common';
+import { ProviderTokens } from 'src/common/constants/provider-tokens';
 
 @Injectable()
 export class ComplianceService {
   constructor(
+    @Inject(ProviderTokens.IComplianceProfileRepository)
     private readonly complianceProfileRepository: IComplianceProfileRepository,
   ) {}
 
@@ -112,7 +78,11 @@ export class ComplianceService {
     userId: string,
     dto: UpdateLimitsDto,
   ): Promise<ComplianceProfileEntity> {
-    await this.complianceProfileRepository.updateLimits(userId, dto);
+    await this.complianceProfileRepository.updateLimits(userId, {
+      dailyLimit: dto.dailyLimit,
+      monthlyLimit: dto.monthlyLimit,
+      singleLimit: dto.singleTransactionLimit,
+    });
 
     return this.getProfileByUserId(userId);
   }
@@ -206,9 +176,9 @@ export class ComplianceService {
     profile.amlScreened = true;
     profile.amlScreenedAt = new Date();
     profile.amlStatus = amlResult.status;
-    profile.pepStatus = amlResult.pepStatus;
-    profile.sanctionStatus = amlResult.sanctionStatus;
-    profile.amlDetails = amlResult.details;
+    profile.pepStatus = amlResult.pepStatus ?? profile.pepStatus;
+    profile.sanctionStatus = amlResult.sanctionStatus ?? profile.sanctionStatus;
+    profile.amlDetails = amlResult.details ?? profile.amlDetails;
 
     // Mark as high risk if PEP or sanction match
     if (
@@ -248,8 +218,8 @@ export class ComplianceService {
     const profile = await this.getProfileByUserId(userId);
 
     // Check single transaction limit
-    const singleLimit = new BigInt(profile.singleTransactionLimit || '0');
-    const amountBi = new BigInt(amount);
+    const singleLimit = BigInt(Math.trunc(Number(profile.singleTransactionLimit || '0')));
+    const amountBi = BigInt(Math.trunc(Number(amount)));
 
     if (amountBi > singleLimit) {
       return {
@@ -260,8 +230,8 @@ export class ComplianceService {
     }
 
     // Check daily limit
-    const dailyUsed = new BigInt(profile.dailyVolumeUsed || '0');
-    const dailyLimit = new BigInt(profile.dailyTransactionLimit || '0');
+    const dailyUsed = BigInt(Math.trunc(Number(profile.dailyVolumeUsed || '0')));
+    const dailyLimit = BigInt(Math.trunc(Number(profile.dailyTransactionLimit || '0')));
     const dailyRemaining = dailyLimit - dailyUsed - amountBi;
 
     if (dailyRemaining < 0) {
@@ -273,8 +243,8 @@ export class ComplianceService {
     }
 
     // Check monthly limit
-    const monthlyUsed = new BigInt(profile.monthlyVolumeUsed || '0');
-    const monthlyLimit = new BigInt(profile.monthlyTransactionLimit || '0');
+    const monthlyUsed = BigInt(Math.trunc(Number(profile.monthlyVolumeUsed || '0')));
+    const monthlyLimit = BigInt(Math.trunc(Number(profile.monthlyTransactionLimit || '0')));
     const monthlyRemaining = monthlyLimit - monthlyUsed - amountBi;
 
     if (monthlyRemaining < 0) {
@@ -345,7 +315,7 @@ export class ComplianceService {
     const profile = await this.getProfileByUserId(userId);
 
     profile.isHighRisk = false;
-    profile.restrictionReason = null;
+    profile.restrictionReason = '';
 
     return this.complianceProfileRepository.save(profile);
   }

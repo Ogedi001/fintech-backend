@@ -7,13 +7,11 @@ import {
   OneToOne,
   Index,
 } from 'typeorm';
-//import { WalletBalanceEntity } from './wallet-balance.entity';
 import { TransactionEntity } from 'src/modules/transactions/entities/transaction.entity';
 import { WalletStatus } from 'src/common/enums/wallet-status.enum';
 import { RiskLevel } from 'src/common/enums/risk-level.enum';
 import { BaseEntity } from 'src/common/base/base.entity';
 import { AccountEntity } from 'src/modules/accounts/entities/account.entity';
-//import { AccountEntity } from 'src/modules/accounts/entities/account.entity';
 
 @Entity('wallets')
 @Index(['userId'])
@@ -40,9 +38,6 @@ export class WalletEntity extends BaseEntity {
   })
   @JoinColumn()
   user: UserEntity;
-
-  // @OneToMany(() => WalletBalanceEntity, (b) => b.wallet, { cascade: true })
-  // balances: WalletBalanceEntity[];
 
   @OneToMany(() => TransactionEntity, (tx) => tx.wallet)
   transactions: TransactionEntity[];

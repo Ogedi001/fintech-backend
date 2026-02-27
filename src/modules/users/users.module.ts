@@ -6,17 +6,17 @@ import { UserEntity } from './entities/user.entity';
 import { UserRepository } from './repositories/user.repository';
 import { UserDomain } from './domain/user.domain';
 import { UsersService } from './services/users.service';
-import { UsersController } from './controllers/users.controller';
+import { RolesModule } from '../roles/roles.module';
+import { ProviderTokens } from 'src/common/constants/provider-tokens';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserEntity])],
-  controllers: [UsersController],
+  imports: [TypeOrmModule.forFeature([UserEntity]), RolesModule],
   providers: [
     UserRepository,
-    { provide: 'IUserRepository', useClass: UserRepository },
+    { provide: ProviderTokens.IUserRepository, useClass: UserRepository },
     UserDomain,
     UsersService,
   ],
-  exports: ['IUserRepository', UsersService],
+  exports: [ProviderTokens.IUserRepository, UsersService],
 })
 export class UsersModule {}

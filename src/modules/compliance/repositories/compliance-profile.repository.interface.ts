@@ -1,3 +1,4 @@
+import { DeepPartial } from 'typeorm';
 import { ComplianceProfileEntity } from '../entities/compliance-profile.entity';
 import { ComplianceTier } from 'src/common/enums/compliance-tier.enum';
 import { RiskLevel } from 'src/common/enums/risk-level.enum';
@@ -8,6 +9,10 @@ export interface IComplianceProfileRepository {
   findByUserId(userId: string): Promise<ComplianceProfileEntity | null>;
 
   findAll(): Promise<ComplianceProfileEntity[]>;
+
+  create(
+    data: DeepPartial<ComplianceProfileEntity>,
+  ): ComplianceProfileEntity;
 
   save(profile: ComplianceProfileEntity): Promise<ComplianceProfileEntity>;
 

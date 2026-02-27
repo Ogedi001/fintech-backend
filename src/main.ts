@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
+import { Logger, RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   FastifyAdapter,
@@ -8,17 +8,16 @@ import {
 import helmet from '@fastify/helmet';
 import compress from '@fastify/compress';
 import { randomUUID } from 'crypto';
-
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-
 import { AppModule } from './app.module';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
 import { GlobalValidationPipe } from './common/pipes/global-validation.pipe';
+import { ConfigService } from '@nestjs/config';
 
 async function bootstrap() {
   const adapter = new FastifyAdapter({
-    genReqId: () => randomUUID(), // Fastify-native requestId
+    genReqId: () => randomUUID(),
   });
 
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -28,16 +27,16 @@ async function bootstrap() {
       bufferLogs: true,
     },
   );
+  const configService = app.get(ConfigService);
 
-  const globalPrefix = 'api';
+  const globalPrefix = 'api/v1';
   app.setGlobalPrefix(globalPrefix, {
     exclude: [
       { path: '/', method: RequestMethod.GET },
-      { path: '/health', method: RequestMethod.GET },
+      { path: 'health', method: RequestMethod.GET },
     ],
   });
 
-  // ---------------- SWAGGER SETUP ----------------
   const swaggerConfig = new DocumentBuilder()
     .setTitle('FX Trading API')
     .setDescription('Wallet, FX Conversion & Trading API')
@@ -55,35 +54,25 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
 
   SwaggerModule.setup('api/docs', app, document);
-  // Security headers
-  await app.register(helmet);
 
-  // Compression
+  await app.register(helmet);
   await app.register(compress);
 
-  // CORS
   app.enableCors({
-    origin: '*', // tighten in prod
+    origin: '*',
     credentials: true,
   });
 
-  // Global pipes (DTO validation safety net)
   app.useGlobalPipes(GlobalValidationPipe);
-
-  // Global Interceptor (success responses)
   app.useGlobalInterceptors(new ResponseInterceptor());
-
-  // Global Exception Filter (error responses)
   app.useGlobalFilters(new GlobalExceptionFilter());
-
-  // Graceful shutdown
   app.enableShutdownHooks();
 
-  const port = process.env.PORT || 3000;
+  const port = configService.get<number>('PORT') || 3000;
   await app.listen(port, '0.0.0.0');
 
   Logger.log(
-    `🚀 Application running at http://localhost:${port}/${globalPrefix}`,
+    `Application running at http://localhost:${port}/${globalPrefix}`,
   );
 }
 

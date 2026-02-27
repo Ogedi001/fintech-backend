@@ -9,7 +9,7 @@ export const AppDataSource = new DataSource({
   url: DATABASE_URL,
 
   entities: [__dirname + '/../modules/**/entities/*.entity{.ts,.js}'],
-  migrations: [__dirname + '/../migrations/*{.ts,.js}'],
+  migrations: [__dirname + '/migrations/*{.ts,.js}'],
 
   synchronize: false, // NEVER true in production
   logging: NODE_ENV !== 'production',

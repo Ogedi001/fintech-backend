@@ -5,17 +5,19 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { UsersService } from '../services/users.service';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { UserRole } from 'src/common/enums/user-role.enum';
 import { UserEntity } from '../entities/user.entity';
+import { IdentityApplicationService } from 'src/modules/identity/application/identity.application.service';
 
 @ApiTags('Users')
 @ApiBearerAuth('access-token')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly identityApplicationService: IdentityApplicationService,
+  ) {}
 
   @Get('me')
   @ApiOperation({
@@ -39,11 +41,11 @@ export class UsersController {
     description: 'Unauthorized - invalid or missing token',
   })
   async me(@CurrentUser() user: UserEntity) {
-    const dbUser = await this.usersService.findById(user.id);
+    const dbUser = await this.identityApplicationService.getUserById(user.id);
     if (!dbUser) return null;
 
-    // remove password before returning
-    const { password, ...safeUser } = dbUser;
+    // remove password hash before returning
+    const { passwordHash, ...safeUser } = dbUser;
     return safeUser;
   }
 
@@ -77,6 +79,6 @@ export class UsersController {
     description: 'Forbidden - insufficient permissions',
   })
   async findAll() {
-    return this.usersService.findAll();
+    return this.identityApplicationService.getAllUsers();
   }
 }

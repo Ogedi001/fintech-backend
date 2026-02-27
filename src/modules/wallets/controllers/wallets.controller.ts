@@ -17,16 +17,15 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { Currency } from 'src/common/enums/currency.enum';
-import { WalletsService } from '../services/wallets.service';
 import {
   ConvertDto,
   FundWalletDto,
   TransferDto,
   WithdrawWalletDto,
 } from '../dto/wallet.dto';
-import { FxCalculationService } from 'src/modules/fx/services/fx-calculation.service';
 import { EmailVerifiedGuard } from 'src/common/guards/email-verified.guard';
 import { UserEntity } from 'src/modules/users/entities/user.entity';
+import { FinanceApplicationService } from 'src/modules/finance/application/finance.application.service';
 
 @ApiTags('Wallets')
 @ApiBearerAuth('access-token')
@@ -34,8 +33,7 @@ import { UserEntity } from 'src/modules/users/entities/user.entity';
 @Controller('wallets')
 export class WalletsController {
   constructor(
-    private readonly walletsService: WalletsService,
-    private readonly fxCalculationService: FxCalculationService,
+    private readonly financeApplicationService: FinanceApplicationService,
   ) {}
 
   /* ================= GET WALLET ================= */
@@ -50,15 +48,15 @@ export class WalletsController {
       data: {
         id: 'wallet-uuid',
         userId: 'user-uuid',
-        balances: [
-          { currency: 'NGN', balance: '50000.00' },
-          { currency: 'USD', balance: '100.00' },
+        accounts: [
+          { currency: 'NGN', available: '50000.00' },
+          { currency: 'USD', available: '100.00' },
         ],
       },
     },
   })
   async getMyWallet(@CurrentUser('id') user: UserEntity) {
-    const wallet = await this.walletsService.getMyWallet(user.id);
+    const wallet = await this.financeApplicationService.getMyWallet(user.id);
     return {
       message: 'Wallet retrieved successfully',
       data: wallet,
@@ -84,7 +82,7 @@ export class WalletsController {
     @CurrentUser('id') user: UserEntity,
     @Param('currency') currency: Currency,
   ) {
-    const balance = await this.walletsService.getBalanceReadOnly(
+    const balance = await this.financeApplicationService.getBalance(
       user.id,
       currency,
     );
@@ -118,7 +116,7 @@ Adds funds to the wallet.
     },
   })
   async fund(@CurrentUser('id') user: UserEntity, @Body() dto: FundWalletDto) {
-    const tx = await this.walletsService.fundWallet(
+    const tx = await this.financeApplicationService.fundWallet(
       user.id,
       dto.currency,
       dto.amount,
@@ -158,7 +156,7 @@ Withdraws funds from wallet.
     @CurrentUser('id') user: UserEntity,
     @Body() dto: WithdrawWalletDto,
   ) {
-    const tx = await this.walletsService.withdrawWallet(
+    const tx = await this.financeApplicationService.withdrawWallet(
       user.id,
       dto.currency,
       dto.amount,
@@ -211,7 +209,11 @@ Withdraws funds from wallet.
     @Query('to') to: Currency,
     @Query('amount') amount: string,
   ) {
-    const result = await this.fxCalculationService.convert(from, to, amount);
+    const result = await this.financeApplicationService.convert(
+      from,
+      to,
+      amount,
+    );
 
     return {
       message: 'Conversion calculated successfully',
@@ -245,7 +247,7 @@ Converts funds between currencies.
     },
   })
   async trade(@CurrentUser('id') user: UserEntity, @Body() dto: ConvertDto) {
-    const tx = await this.walletsService.trade(
+    const tx = await this.financeApplicationService.trade(
       user.id,
       dto.fromCurrency,
       dto.toCurrency,
@@ -288,7 +290,7 @@ Transfers funds to another user.
     @CurrentUser('id') user: UserEntity,
     @Body() dto: TransferDto,
   ) {
-    const tx = await this.walletsService.transfer(
+    const tx = await this.financeApplicationService.transfer(
       user.id,
       dto.toUserId,
       dto.currency,

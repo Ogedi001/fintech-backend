@@ -7,6 +7,7 @@ export * from './entry-status.enum';
 export * from './entry-type.enum';
 export * from './ledger-direction.enum';
 export * from './risk-level.enum';
+export * from './role-scope';
 export * from './settlement-provider.enum';
 export * from './settlement-status.enum';
 export * from './transaction-status.enum';

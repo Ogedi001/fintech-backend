@@ -39,7 +39,7 @@ export class AuthService {
 
     const user = await this.usersService.create({
       email,
-      password: hashedPassword,
+      passwordHash: hashedPassword,
       isVerified: false,
     });
 
@@ -126,7 +126,7 @@ export class AuthService {
     //   throw new UnauthorizedException(ErrorCodes.AUTH_EMAIL_NOT_VERIFIED);
     // }
 
-    const passwordValid = await compare.password(password, user.password);
+    const passwordValid = await compare.password(password, user.passwordHash);
     if (!passwordValid) {
       throw new UnauthorizedException(
         ErrorCodes.AUTH_INVALID_CREDENTIALS,
@@ -134,7 +134,8 @@ export class AuthService {
       );
     }
 
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    const roleName = user.role?.name;
+    const payload = { sub: user.id, email: user.email, role: roleName };
     const accessToken = this.jwtService.sign(payload);
 
     return {
@@ -142,7 +143,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
-        role: user.role,
+        role: roleName,
       },
     };
   }

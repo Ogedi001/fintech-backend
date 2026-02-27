@@ -5,11 +5,12 @@ import { ForbiddenException, NotFoundException } from 'src/common/exceptions';
 import { ErrorCodes } from 'src/common/constants/error-codes';
 import { UserRole } from 'src/common/enums/user-role.enum';
 import { UserEntity } from 'src/modules/users/entities/user.entity';
+import { ProviderTokens } from 'src/common/constants/provider-tokens';
 
 @Injectable()
 export class TransactionsService {
   constructor(
-    @Inject('ITransactionRepository')
+    @Inject(ProviderTokens.ITransactionRepository)
     private readonly transactionRepo: ITransactionRepository,
   ) {}
 
@@ -20,8 +21,6 @@ export class TransactionsService {
   async findById(id: string, user: UserEntity): Promise<TransactionEntity> {
     const tx = await this.transactionRepo.findById(id);
 
-    console.log({ tx });
-
     if (!tx) {
       throw new NotFoundException(
         ErrorCodes.TRANSACTION_NOT_FOUND,
@@ -29,11 +28,13 @@ export class TransactionsService {
       );
     }
 
+    const role = typeof user.role === 'string' ? user.role : user.role?.name;
+
     // Owner or admin/support
     if (
       tx.userId !== user.id &&
-      user.role !== UserRole.ADMIN &&
-      user.role !== UserRole.SUPPORT
+      role !== UserRole.ADMIN &&
+      role !== UserRole.SUPPORT
     ) {
       throw new ForbiddenException(
         ErrorCodes.AUTH_FORBIDDEN,

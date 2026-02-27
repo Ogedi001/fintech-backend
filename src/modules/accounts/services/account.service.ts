@@ -5,6 +5,8 @@ import { AccountBalanceEntity } from '../entities/account-balance.entity';
 import { Currency } from 'src/common/enums/currency.enum';
 import { AccountType } from 'src/common/enums/account-type.enum';
 import { LedgerService } from 'src/modules/ledger/services/ledger.service';
+import { AccountOwnerType } from 'src/common/enums/account-owner-type.enum';
+import { AccountStatus } from 'src/common/enums/account-status.enum';
 
 /**
  * Account Service - Multi-currency ledger account management
@@ -33,20 +35,14 @@ export class AccountService {
   ): Promise<AccountEntity> {
     const account = await this.accountRepository.create({
       walletId,
-      ownerType: 'USER',
+      ownerType: AccountOwnerType.USER,
       currency,
       type: accountType,
-      status: 'ACTIVE',
+      status: AccountStatus.ACTIVE,
     });
 
     // Initialize balance
-    await this.accountRepository.repository.manager
-      .getRepository('AccountBalanceEntity')
-      .save({
-        accountId: account.id,
-        available: '0',
-        locked: '0',
-      });
+    await this.accountRepository.initializeBalance(account.id);
 
     return account;
   }

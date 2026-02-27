@@ -1,15 +1,17 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
-import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { VerifyOtpDto } from '../dto/verify-otp.dto';
 import { Public } from 'src/common/decorators/public.decorator';
+import { IdentityApplicationService } from 'src/modules/identity/application/identity.application.service';
 
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private readonly identityApplicationService: IdentityApplicationService,
+  ) {}
 
   @Public()
   @Post('register')
@@ -36,7 +38,10 @@ export class AuthController {
     description: 'Invalid input or user already exists',
   })
   async register(@Body() dto: RegisterDto) {
-    const user = await this.authService.register(dto.email, dto.password);
+    const user = await this.identityApplicationService.register(
+      dto.email,
+      dto.password,
+    );
     return {
       message: 'Registration successful. Please verify your email.',
       data: user,
@@ -68,7 +73,10 @@ export class AuthController {
     description: 'Invalid OTP or OTP expired',
   })
   async verifyAccount(@Body() dto: VerifyOtpDto) {
-    const result = await this.authService.verifyAccount(dto.email, dto.otp);
+    const result = await this.identityApplicationService.verifyAccount(
+      dto.email,
+      dto.otp,
+    );
     return {
       message: 'Account verified successfully',
       data: result,
@@ -107,7 +115,9 @@ export class AuthController {
     description: 'User not found',
   })
   async resendVerification(@Body() body: { email: string }) {
-    const result = await this.authService.resendVerification(body.email);
+    const result = await this.identityApplicationService.resendVerification(
+      body.email,
+    );
     return {
       message: result.message,
     };
@@ -140,7 +150,10 @@ export class AuthController {
     description: 'Invalid credentials',
   })
   async login(@Body() dto: LoginDto) {
-    const result = await this.authService.login(dto.email, dto.password);
+    const result = await this.identityApplicationService.login(
+      dto.email,
+      dto.password,
+    );
     return {
       message: 'Login successful',
       data: result,

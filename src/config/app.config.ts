@@ -3,7 +3,7 @@ import {
   PORT,
   FRONTEND_URL_PROD,
   FRONTEND_URL_DEV,
-} from './env.config.js';
+} from './env.config';
 
 const appConfig = {
   isProduction: NODE_ENV === 'production',

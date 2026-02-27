@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Repository } from 'typeorm';
 import { SettlementEntity } from '../entities/settlement.entity';
 import { BaseRepository } from 'src/common/base/base.repository';
 import { SettlementStatus } from 'src/common/enums/settlement-status.enum';
@@ -77,10 +77,7 @@ export class SettlementRepository extends BaseRepository<SettlementEntity> {
     return this.settlementRepository.find({
       where: {
         provider,
-        createdAt: {
-          $gte: startDate,
-          $lte: endDate,
-        },
+        createdAt: Between(startDate, endDate),
       },
       order: { createdAt: 'DESC' },
     });

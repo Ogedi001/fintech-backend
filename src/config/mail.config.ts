@@ -2,7 +2,7 @@ import {
   BREVO_API_KEY,
   BREVO_SENDER_EMAIL,
   BREVO_SENDER_NAME,
-} from './env.config.js';
+} from './env.config';
 
 const mailConfig = {
   BREVO_API_KEY,

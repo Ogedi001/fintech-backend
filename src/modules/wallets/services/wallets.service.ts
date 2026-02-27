@@ -1,79 +1,50 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { ConflictException, NotFoundException } from 'src/common/exceptions';
 import { ErrorCodes } from 'src/common/constants/error-codes';
-
 import { Currency } from 'src/common/enums/currency.enum';
 import { TransactionType } from 'src/common/enums/transaction-type.enum';
 import { TransactionStatus } from 'src/common/enums/transaction-status.enum';
 import { WalletStatus } from 'src/common/enums/wallet-status.enum';
-
+import { AccountType } from 'src/common/enums/account-type.enum';
+import { AccountOwnerType } from 'src/common/enums/account-owner-type.enum';
+import { AccountStatus } from 'src/common/enums/account-status.enum';
 import { WalletEntity } from '../entities/wallet.entity';
-import { WalletBalanceEntity } from '../entities/wallet-balance.entity';
 import { TransactionEntity } from 'src/modules/transactions/entities/transaction.entity';
-
-import {
-  type IWalletRepository,
-  type IWalletBalanceRepository,
-} from '../repositories/wallet.repository.interface';
+import { AccountEntity } from 'src/modules/accounts/entities/account.entity';
+import { AccountBalanceEntity } from 'src/modules/accounts/entities/account-balance.entity';
+import { type IWalletRepository } from '../repositories/wallet.repository.interface';
 import { type ITransactionRepository } from 'src/modules/transactions/repositories/transaction.repository.interface';
-
 import { BalanceCalculator } from '../domain/balance-calculator';
 import { WalletDomain } from '../domain/wallet.domain';
 import { FxService } from 'src/modules/fx/services/fx.service';
+import { ProviderTokens } from 'src/common/constants/provider-tokens';
+
 @Injectable()
 export class WalletsService {
   constructor(
-    @Inject('IWalletRepository')
+    @Inject(ProviderTokens.IWalletRepository)
     private readonly walletRepo: IWalletRepository,
-
-    @Inject('IWalletBalanceRepository')
-    private readonly balanceRepo: IWalletBalanceRepository,
-
-    @Inject('ITransactionRepository')
+    @Inject(ProviderTokens.ITransactionRepository)
     private readonly transactionRepo: ITransactionRepository,
-
     private readonly fxService: FxService,
     private readonly dataSource: DataSource,
   ) {}
 
-  /* ================= READ ================= */
-
-  async getMyWallet(userId: string) {
-    const wallet = await this.walletRepo.findByUserId(userId);
-    if (!wallet) {
-      throw new NotFoundException(
-        ErrorCodes.WALLET_NOT_FOUND,
-        'Wallet not found',
-      );
-    }
-    return wallet;
+  private generateTransactionReference(): string {
+    return `TX-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`;
   }
 
-  async getBalanceReadOnly(userId: string, currency: Currency) {
-    const wallet = await this.getMyWallet(userId);
-
-    let balance = await this.balanceRepo.findByWalletAndCurrency(
-      wallet.id,
-      currency,
-    );
-
-    if (!balance) {
-      balance = await this.balanceRepo.save({
-        walletId: wallet.id,
-        currency,
-        balance: '0',
-      } as WalletBalanceEntity);
-    }
-
-    return balance;
+  private buildWalletAccountCode(walletId: string, currency: Currency): string {
+    const compactWalletId = walletId.replace(/-/g, '').slice(0, 12).toUpperCase();
+    return `WALLET-${currency}-${compactWalletId}`;
   }
 
-  async getBalance(
+  private async getWalletOrThrow(
     userId: string,
-    currency: Currency,
-    queryRunner: QueryRunner,
-  ) {
+    queryRunner?: QueryRunner,
+  ): Promise<WalletEntity> {
     const wallet = await this.walletRepo.findByUserId(userId, queryRunner);
     if (!wallet) {
       throw new NotFoundException(
@@ -82,54 +53,114 @@ export class WalletsService {
       );
     }
 
-    let balance = await this.balanceRepo.findByWalletAndCurrency(
-      wallet.id,
+    return wallet;
+  }
+
+  private async getOrCreateCurrencyAccount(
+    wallet: WalletEntity,
+    currency: Currency,
+    queryRunner?: QueryRunner,
+  ): Promise<AccountEntity> {
+    const manager = queryRunner?.manager ?? this.dataSource.manager;
+
+    let account = await manager.findOne(AccountEntity, {
+      where: {
+        walletId: wallet.id,
+        currency,
+        type: AccountType.WALLET,
+      },
+      relations: ['balance'],
+    });
+
+    if (!account) {
+      account = manager.create(AccountEntity, {
+        walletId: wallet.id,
+        ownerId: wallet.userId,
+        ownerType: AccountOwnerType.USER,
+        currency,
+        type: AccountType.WALLET,
+        status: AccountStatus.ACTIVE,
+        accountCode: this.buildWalletAccountCode(wallet.id, currency),
+      });
+
+      account = await manager.save(AccountEntity, account);
+    }
+
+    if (!account.balance) {
+      const balance = manager.create(AccountBalanceEntity, {
+        accountId: account.id,
+        available: '0',
+        locked: '0',
+      });
+
+      account.balance = await manager.save(AccountBalanceEntity, balance);
+    }
+
+    return account;
+  }
+
+  private async lockAccountBalance(
+    balanceId: string,
+    queryRunner: QueryRunner,
+  ): Promise<void> {
+    await queryRunner.manager.query(
+      `SELECT 1 FROM account_balances WHERE id = $1 FOR UPDATE`,
+      [balanceId],
+    );
+  }
+
+  async getMyWallet(userId: string): Promise<WalletEntity> {
+    return this.getWalletOrThrow(userId);
+  }
+
+  async getBalanceReadOnly(userId: string, currency: Currency) {
+    const wallet = await this.getWalletOrThrow(userId);
+    const account = await this.getOrCreateCurrencyAccount(wallet, currency);
+
+    return {
+      walletId: wallet.id,
+      accountId: account.id,
+      currency,
+      balance: account.balance.available,
+      lockedBalance: account.balance.locked,
+    };
+  }
+
+  async getBalance(
+    userId: string,
+    currency: Currency,
+    queryRunner: QueryRunner,
+  ) {
+    const wallet = await this.getWalletOrThrow(userId, queryRunner);
+    const account = await this.getOrCreateCurrencyAccount(
+      wallet,
       currency,
       queryRunner,
     );
 
-    if (!balance) {
-      balance = await this.balanceRepo.save(
-        {
-          walletId: wallet.id,
-          currency,
-          balance: '0',
-        } as WalletBalanceEntity,
-        queryRunner,
-      );
-    }
-
-    return { wallet, balance };
+    return { wallet, account, balance: account.balance };
   }
 
-  //  Create wallet + initial NGN balance
-  async createWalletForUser(userId: string) {
+  // Wallet remains a container. Accounts hold balances.
+  async createWalletForUser(userId: string): Promise<WalletEntity> {
     const existing = await this.walletRepo.findByUserId(userId);
     if (existing) return existing;
 
     const wallet = await this.walletRepo.save({
       userId,
       status: WalletStatus.ACTIVE,
-    } as any);
+    } as WalletEntity);
 
-    const ngnBalance = new WalletBalanceEntity();
-    ngnBalance.walletId = wallet.id;
-    ngnBalance.currency = Currency.NGN;
-    ngnBalance.balance = '0';
-
-    await this.balanceRepo.save(ngnBalance);
-
+    await this.getOrCreateCurrencyAccount(wallet, Currency.NGN);
     return wallet;
   }
-
-  /* ================= FUND ================= */
 
   async fundWallet(
     userId: string,
     currency: Currency,
     amount: string,
     idempotencyKey: string,
-  ) {
+  ): Promise<TransactionEntity> {
     const qr = this.dataSource.createQueryRunner();
     await qr.connect();
     await qr.startTransaction();
@@ -143,16 +174,15 @@ export class WalletsService {
       if (existingTx) return existingTx;
 
       const { wallet, balance } = await this.getBalance(userId, currency, qr);
-
       new WalletDomain(wallet.id, wallet.userId, wallet.status).ensureActive();
 
-      await this.balanceRepo.lockBalance(balance.id, qr);
-
-      balance.balance = BalanceCalculator.credit(balance.balance, amount);
-      await this.balanceRepo.save(balance, qr);
+      await this.lockAccountBalance(balance.id, qr);
+      balance.available = BalanceCalculator.credit(balance.available, amount);
+      await qr.manager.save(AccountBalanceEntity, balance);
 
       const tx = await this.transactionRepo.save(
         {
+          reference: this.generateTransactionReference(),
           walletId: wallet.id,
           userId,
           type: TransactionType.FUND,
@@ -165,28 +195,26 @@ export class WalletsService {
           fee: '0',
           idempotencyKey,
           completedAt: new Date(),
-        } as TransactionEntity,
+        },
         qr,
       );
 
       await qr.commitTransaction();
       return tx;
-    } catch (e) {
+    } catch (error) {
       await qr.rollbackTransaction();
-      throw e;
+      throw error;
     } finally {
       await qr.release();
     }
   }
-
-  /* ================= WITHDRAW ================= */
 
   async withdrawWallet(
     userId: string,
     currency: Currency,
     amount: string,
     idempotencyKey: string,
-  ) {
+  ): Promise<TransactionEntity> {
     const qr = this.dataSource.createQueryRunner();
     await qr.connect();
     await qr.startTransaction();
@@ -200,23 +228,22 @@ export class WalletsService {
       if (existingTx) return existingTx;
 
       const { wallet, balance } = await this.getBalance(userId, currency, qr);
-
       new WalletDomain(wallet.id, wallet.userId, wallet.status).ensureActive();
 
-      if (!BalanceCalculator.canDebit(balance.balance, amount)) {
+      if (!BalanceCalculator.canDebit(balance.available, amount)) {
         throw new ConflictException(
           ErrorCodes.WALLET_INSUFFICIENT_BALANCE,
           'Insufficient funds',
         );
       }
 
-      await this.balanceRepo.lockBalance(balance.id, qr);
-
-      balance.balance = BalanceCalculator.debit(balance.balance, amount);
-      await this.balanceRepo.save(balance, qr);
+      await this.lockAccountBalance(balance.id, qr);
+      balance.available = BalanceCalculator.debit(balance.available, amount);
+      await qr.manager.save(AccountBalanceEntity, balance);
 
       const tx = await this.transactionRepo.save(
         {
+          reference: this.generateTransactionReference(),
           walletId: wallet.id,
           userId,
           type: TransactionType.WITHDRAW,
@@ -229,21 +256,19 @@ export class WalletsService {
           fee: '0',
           idempotencyKey,
           completedAt: new Date(),
-        } as TransactionEntity,
+        },
         qr,
       );
 
       await qr.commitTransaction();
       return tx;
-    } catch (e) {
+    } catch (error) {
       await qr.rollbackTransaction();
-      throw e;
+      throw error;
     } finally {
       await qr.release();
     }
   }
-
-  /* ================= TRADE ================= */
 
   async trade(
     userId: string,
@@ -251,7 +276,7 @@ export class WalletsService {
     to: Currency,
     amount: string,
     idempotencyKey: string,
-  ) {
+  ): Promise<TransactionEntity> {
     const qr = this.dataSource.createQueryRunner();
     await qr.connect();
     await qr.startTransaction();
@@ -273,7 +298,7 @@ export class WalletsService {
 
       new WalletDomain(wallet.id, wallet.userId, wallet.status).ensureActive();
 
-      if (!BalanceCalculator.canDebit(fromBalance.balance, amount)) {
+      if (!BalanceCalculator.canDebit(fromBalance.available, amount)) {
         throw new ConflictException(
           ErrorCodes.WALLET_INSUFFICIENT_BALANCE,
           'Insufficient funds',
@@ -284,27 +309,27 @@ export class WalletsService {
         fromBalance.id < toBalance.id
           ? [fromBalance, toBalance]
           : [toBalance, fromBalance];
-
-      await this.balanceRepo.lockBalance(first.id, qr);
-      await this.balanceRepo.lockBalance(second.id, qr);
+      await this.lockAccountBalance(first.id, qr);
+      await this.lockAccountBalance(second.id, qr);
 
       const { rate } = await this.fxService.getRate(from, to);
       const converted = BalanceCalculator.multiply(amount, rate);
 
-      fromBalance.balance = BalanceCalculator.debit(
-        fromBalance.balance,
+      fromBalance.available = BalanceCalculator.debit(
+        fromBalance.available,
         amount,
       );
-      toBalance.balance = BalanceCalculator.credit(
-        toBalance.balance,
+      toBalance.available = BalanceCalculator.credit(
+        toBalance.available,
         converted,
       );
 
-      await this.balanceRepo.save(fromBalance, qr);
-      await this.balanceRepo.save(toBalance, qr);
+      await qr.manager.save(AccountBalanceEntity, fromBalance);
+      await qr.manager.save(AccountBalanceEntity, toBalance);
 
       const tx = await this.transactionRepo.save(
         {
+          reference: this.generateTransactionReference(),
           walletId: wallet.id,
           userId,
           type: TransactionType.TRADE,
@@ -317,21 +342,19 @@ export class WalletsService {
           fee: '0',
           idempotencyKey,
           completedAt: new Date(),
-        } as TransactionEntity,
+        },
         qr,
       );
 
       await qr.commitTransaction();
       return tx;
-    } catch (e) {
+    } catch (error) {
       await qr.rollbackTransaction();
-      throw e;
+      throw error;
     } finally {
       await qr.release();
     }
   }
-
-  /* ================= TRANSFER ================= */
 
   async transfer(
     senderUserId: string,
@@ -339,7 +362,7 @@ export class WalletsService {
     currency: Currency,
     amount: string,
     idempotencyKey: string,
-  ) {
+  ): Promise<TransactionEntity> {
     if (senderUserId === receiverUserId) {
       throw new ConflictException(
         ErrorCodes.WALLET_TRANSFER_SELF,
@@ -353,7 +376,7 @@ export class WalletsService {
 
     try {
       const existingTx = await this.transactionRepo.findByIdempotencyKey(
-        `${senderUserId}`,
+        senderUserId,
         `${idempotencyKey}_OUT`,
         qr,
       );
@@ -369,14 +392,13 @@ export class WalletsService {
         senderWallet.userId,
         senderWallet.status,
       ).ensureActive();
-
       new WalletDomain(
         receiverWallet.id,
         receiverWallet.userId,
         receiverWallet.status,
       ).ensureActive();
 
-      if (!BalanceCalculator.canDebit(senderBalance.balance, amount)) {
+      if (!BalanceCalculator.canDebit(senderBalance.available, amount)) {
         throw new ConflictException(
           ErrorCodes.WALLET_INSUFFICIENT_BALANCE,
           'Insufficient funds',
@@ -387,24 +409,24 @@ export class WalletsService {
         senderBalance.id < receiverBalance.id
           ? [senderBalance, receiverBalance]
           : [receiverBalance, senderBalance];
+      await this.lockAccountBalance(first.id, qr);
+      await this.lockAccountBalance(second.id, qr);
 
-      await this.balanceRepo.lockBalance(first.id, qr);
-      await this.balanceRepo.lockBalance(second.id, qr);
-
-      senderBalance.balance = BalanceCalculator.debit(
-        senderBalance.balance,
+      senderBalance.available = BalanceCalculator.debit(
+        senderBalance.available,
         amount,
       );
-      receiverBalance.balance = BalanceCalculator.credit(
-        receiverBalance.balance,
+      receiverBalance.available = BalanceCalculator.credit(
+        receiverBalance.available,
         amount,
       );
 
-      await this.balanceRepo.save(senderBalance, qr);
-      await this.balanceRepo.save(receiverBalance, qr);
+      await qr.manager.save(AccountBalanceEntity, senderBalance);
+      await qr.manager.save(AccountBalanceEntity, receiverBalance);
 
       await this.transactionRepo.save(
         {
+          reference: this.generateTransactionReference(),
           walletId: senderWallet.id,
           userId: senderUserId,
           type: TransactionType.TRANSFER,
@@ -424,6 +446,7 @@ export class WalletsService {
 
       const receiverTx = await this.transactionRepo.save(
         {
+          reference: this.generateTransactionReference(),
           walletId: receiverWallet.id,
           userId: receiverUserId,
           type: TransactionType.TRANSFER,
@@ -443,9 +466,9 @@ export class WalletsService {
 
       await qr.commitTransaction();
       return receiverTx;
-    } catch (e) {
+    } catch (error) {
       await qr.rollbackTransaction();
-      throw e;
+      throw error;
     } finally {
       await qr.release();
     }

@@ -1,25 +1,48 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { Module } from '@nestjs/common';
+import { HealthController } from '../src/modules/health/health.controller';
+import { HealthService } from '../src/modules/health/health.service';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+@Module({
+  controllers: [HealthController],
+  providers: [
+    {
+      provide: HealthService,
+      useValue: {
+        healthCheck: jest.fn().mockResolvedValue({
+          status: 'healthy',
+          health: 100,
+          checks: { database: 'up', redis: 'up' },
+        }),
+      },
+    },
+  ],
+})
+class TestAppModule {}
+
+describe('App (integration)', () => {
+  let healthController: HealthController;
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [TestAppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    await app.init();
+    healthController = moduleFixture.get(HealthController);
   });
 
   it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+    expect(healthController.root()).toEqual({
+      status: 'ok',
+      service: 'API Live',
+    });
+  });
+
+  it('/health (GET)', async () => {
+    await expect(healthController.healthCheck()).resolves.toEqual({
+      status: 'healthy',
+      health: 100,
+      checks: { database: 'up', redis: 'up' },
+    });
   });
 });

@@ -50,7 +50,7 @@ export class TokenService {
       return this.jwtService.sign({
         sub: user.id,
         email: user.email,
-        role: user.role,
+        role: user.role?.name,
       });
     } catch (error) {
       throw new InternalServerException(

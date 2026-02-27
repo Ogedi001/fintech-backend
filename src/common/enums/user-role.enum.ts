@@ -1,6 +1,8 @@
 export enum UserRole {
   USER = 'USER',
   ADMIN = 'ADMIN',
+  SUPPORT = 'SUPPORT',
   OPS = 'OPS',
   COMPLIANCE = 'COMPLIANCE',
+  COMPLIANCE_OFFICER = 'COMPLIANCE_OFFICER',
 }

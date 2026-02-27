@@ -16,7 +16,7 @@ export class WalletRepository implements IWalletRepository {
 
     return manager.findOne(WalletEntity, {
       where: { userId },
-      relations: ['balances'],
+      relations: ['accounts', 'accounts.balance'],
     });
   }
 

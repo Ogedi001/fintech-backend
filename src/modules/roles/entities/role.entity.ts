@@ -1,5 +1,6 @@
 import { BaseEntity } from 'src/common/base/base.entity';
 import { UserRole } from 'src/common/enums';
+import { RoleScope } from 'src/common/enums/role-scope';
 import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 
 /**
@@ -31,14 +32,18 @@ export class RoleEntity extends BaseEntity {
    * Permissions in JSONB format
    * Structure: [{ resource: 'wallets', action: 'create' }, ...]
    */
-  @Column({ type: 'jsonb', default: '[]' })
+  @Column({ type: 'jsonb', default: () => "'[]'" })
   permissions: RolePermission[];
 
   /**
    * Role scope: GLOBAL (platform-wide) or USER (user-specific)
    */
-  @Column({ default: 'USER', name: 'scope' })
-  scope: string;
+  @Column({
+    type: 'enum',
+    enum: RoleScope,
+    default: RoleScope.USER,
+  })
+  scope: RoleScope;
 
   /**
    * Role priority level (higher = more privileged)
