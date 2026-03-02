@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Module } from '@nestjs/common';
-import { HealthController } from '../src/modules/health/health.controller';
-import { HealthService } from '../src/modules/health/health.service';
+import { HealthController } from '../src/platform/health/health.controller';
+import { HealthService } from '../src/platform/health/health.service';
 
 @Module({
   controllers: [HealthController],

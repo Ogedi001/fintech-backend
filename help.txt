@@ -1,2 +1,16 @@
 npx typeorm migration:generate src/database/migrations/AddNewFeature -d dist/database/data-source.js
 
+
+
+in new imp users and auth and notification makes up identity module. why group as identity?, same group exist for finance , risk etc
+
+why introduce application dir in identity, not used in user, auth and role.(what does this layer serve as)
+
+same with finance and risk their individual module have controllers,repositories etc i think i have to understand the structure better
+
+
+
+
+does finance not suspose to have notification?
+
+base on current structure of project, technical does need to updated.

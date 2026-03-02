@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { UnauthorizedException } from '../exceptions';
 import { ErrorCodes } from '../constants/error-codes';
-import { UsersService } from 'src/modules/users/services/users.service';
+import { UsersService } from 'src/contexts/identity/infrastructure/persistence/users/services/users.service';
 
 @Injectable()
 export class EmailVerifiedGuard implements CanActivate {

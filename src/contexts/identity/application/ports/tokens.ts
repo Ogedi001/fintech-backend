@@ -1,0 +1,4 @@
+export const IDENTITY_TOKENS = {
+  AUTH_FACADE: Symbol('IDENTITY_AUTH_FACADE'),
+  USER_QUERY: Symbol('IDENTITY_USER_QUERY'),
+} as const;
